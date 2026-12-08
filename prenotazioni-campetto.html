@@ -1,0 +1,192 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Prenotazioni Campetto</title><style>
+:root{--bg:#0f172a;--s:#1e293b;--s2:#273549;--t:#f8fafc;--m:#94a3b8;--a:#10b981;--ad:#059669;--d:#ef4444;--b:#334155;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}body{background:var(--bg);color:var(--t);min-height:100vh;padding:16px}
+.app{max-width:820px;margin:0 auto}header,.date-bar,.stat-card,.slot-card,.empty-box{background:var(--s);border:1px solid var(--b);border-radius:var(--r)}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;margin-bottom:14px}
+.brand h1{font-size:1.25rem;font-weight:700}.brand p{color:var(--m);font-size:.88rem;margin-top:2px}.header-actions,.slot-actions,.modal-footer-right{display:flex;gap:8px;flex-wrap:wrap}
+button,input,select,textarea{font-size:1rem;border-radius:10px;border:1px solid var(--b);background:var(--s2);color:var(--t)}
+button{padding:10px 14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:active{transform:scale(.98)}.btn-primary{background:var(--a);border-color:var(--a);color:#06281e}.btn-primary:hover{background:var(--ad);color:#fff}
+.btn-voice{background:#2563eb;border-color:#3b82f6;color:#fff}.btn-voice.listening{background:var(--d);border-color:#f87171;animation:p 1.2s infinite}
+@keyframes p{0%,100%{opacity:1}50%{opacity:.65}}.btn-danger{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.45);color:#fca5a5}.btn-ghost{background:transparent}.btn-active{border-color:var(--a);color:#6ee7b7;background:rgba(16,185,129,.12)}
+.date-bar{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:12px;margin-bottom:14px}
+.date-center{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}input[type="date"]{padding:9px 12px;color-scheme:dark}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.stat-card{padding:12px 14px}
+.stat-card .label{font-size:.8rem;color:var(--m)}.stat-card .value{font-size:1.25rem;font-weight:700;margin-top:4px}
+.slots-list{display:flex;flex-direction:column;gap:8px}.slot-card{padding:12px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.slot-card.booked{border-left:5px solid var(--a)}.slot-card.free{border-left:5px solid var(--b);opacity:.85}.slot-time{font-weight:700;font-size:1.02rem;min-width:130px}
+.slot-info{flex:1;min-width:200px}.slot-title{font-weight:600;font-size:1.02rem}.slot-meta{font-size:.86rem;color:var(--m);margin-top:3px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.empty-box{padding:24px 18px;text-align:center;color:var(--m);display:flex;flex-direction:column;align-items:center;gap:12px}
+.badge{padding:2px 8px;border-radius:999px;font-size:.78rem;font-weight:600}.badge-paid{background:rgba(16,185,129,.2);color:#6ee7b7}.badge-unpaid{background:rgba(245,158,11,.2);color:#fcd34d}
+.modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-backdrop.open{display:flex}.modal{width:100%;max-width:480px;background:var(--s);border:1px solid var(--b);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.modal h2{font-size:1.15rem;margin-bottom:14px}.form-group{margin-bottom:12px}.form-group label{display:block;font-size:.86rem;color:var(--m);margin-bottom:5px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px 12px}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.voice-box{background:var(--s2);border:1px dashed #60a5fa;border-radius:12px;padding:12px;margin-bottom:14px}
+.voice-status{font-size:.85rem;color:#93c5fd;margin-top:6px;min-height:20px}.modal-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+@media(max-width:560px){.stats,.form-row{grid-template-columns:1fr}}
+</style></head><body>
+<div class="app">
+<header><div class="brand"><h1>⚽ Prenotazioni Campetto</h1><p id="subtitle">Gestione giornaliera rapida</p></div>
+<div class="header-actions"><button class="btn-voice" id="btnQuickVoice" type="button">🎤 Dettatura rapida</button><button class="btn-primary" id="btnNewBooking" type="button">+ Nuova prenotazione</button><button class="btn-ghost" id="btnToggleFree" type="button">👁️ Mostra libere</button><button class="btn-ghost" id="btnExport" type="button" title="Esporta backup JSON">💾 Backup</button></div></header>
+<div class="date-bar"><button class="btn-ghost" id="prevDay" type="button">◀</button><div class="date-center"><input type="date" id="datePicker"/><button class="btn-ghost" id="todayBtn" type="button">Oggi</button></div><button class="btn-ghost" id="nextDay" type="button">▶</button></div>
+<div class="stats"><div class="stat-card"><div class="label">Ore prenotate</div><div class="value" id="statBooked">0</div></div><div class="stat-card"><div class="label">Fasce libere</div><div class="value" id="statFree">0</div></div><div class="stat-card"><div class="label">Totale quote (€)</div><div class="value" id="statAmount">€ 0</div></div></div>
+<main class="slots-list" id="slotsContainer"></main>
+</div>
+<div class="modal-backdrop" id="modalBackdrop" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<h2 id="modalTitle">Prenotazione</h2>
+<div class="voice-box"><button class="btn-voice" id="btnModalVoice" type="button" style="width:100%;">🎤 Detta prenotazione (es. "Alle 17:30 Marco 1 ora e mezza 40 euro")</button><div class="voice-status" id="voiceStatus">Pronto per la dettatura vocale in italiano.</div></div>
+<form id="bookingForm"><input type="hidden" id="editingId"/>
+<div class="form-row"><div class="form-group"><label for="bookingDate">Data</label><input type="date" id="bookingDate" required/></div><div class="form-group"><label for="bookingHour">Ora inizio</label><select id="bookingHour"></select></div></div>
+<div class="form-row"><div class="form-group"><label for="bookingDuration">Durata</label><select id="bookingDuration">
+<option value="0.5">30 minuti</option>
+<option value="1" selected>1 ora</option>
+<option value="1.5">1 ora e mezza</option>
+<option value="2">2 ore</option>
+<option value="2.5">2 ore e mezza</option>
+<option value="3">3 ore</option>
+<option value="3.5">3 ore e mezza</option>
+<option value="4">4 ore</option>
+<option value="5">5 ore</option>
+<option value="6">6 ore</option>
+</select></div><div class="form-group"><label for="bookingPrice">Quota (€)</label><input type="number" id="bookingPrice" min="0" step="1" placeholder="es. 30"/></div></div>
+<div class="form-group"><label for="bookingName">Nome / Squadra</label><input type="text" id="bookingName" placeholder="es. Squadra Rossi / Marco" required/></div>
+<div class="form-group"><label for="bookingStatus">Stato pagamento</label><select id="bookingStatus"><option value="unpaid">Da pagare</option><option value="paid">Pagato</option></select></div>
+<div class="form-group"><label for="bookingNotes">Note (luci, telefono, dettagli)</label><textarea id="bookingNotes" rows="2" placeholder="es. Accendere luci, conferma telefonica"></textarea></div>
+<div class="modal-footer"><button class="btn-danger" id="btnDelete" type="button" style="display:none;">Elimina</button><div class="modal-footer-right"><button class="btn-ghost" id="btnCancel" type="button">Annulla</button><button class="btn-primary" type="submit">Salva</button></div></div>
+</form></div></div>
+<script>
+const STORAGE_KEY="campetto_prenotazioni_v1",START_HOUR=8,END_HOUR=23,STEP=0.5;
+let bookings=loadBookings(),currentDateStr=toLocalDateString(new Date()),recognition=null,showFreeSlots=false;
+const datePicker=document.getElementById("datePicker"),slotsContainer=document.getElementById("slotsContainer"),modalBackdrop=document.getElementById("modalBackdrop"),bookingForm=document.getElementById("bookingForm"),voiceStatus=document.getElementById("voiceStatus"),btnToggleFree=document.getElementById("btnToggleFree");
+function toLocalDateString(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function formatItalianDate(s){const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+function formatHour(h){return `${String(Math.floor(h)).padStart(2,"0")}:${Math.abs((h%1)-.5)<.01?"30":"00"}`}
+function formatDuration(d){const n=Number(d||1);return Number.isInteger(n)?`${n} ${n===1?"ora":"ore"}`:`${n} ore`}
+function loadBookings(){try{const r=localStorage.getItem(STORAGE_KEY);return r?JSON.parse(r):[]}catch{return[]}}
+function saveBookings(){localStorage.setItem(STORAGE_KEY,JSON.stringify(bookings))}
+function populateHourSelect(){const s=document.getElementById("bookingHour");s.innerHTML="";for(let h=START_HOUR;h<END_HOUR;h+=STEP){const o=document.createElement("option");o.value=h;o.textContent=formatHour(h);s.appendChild(o)}}
+function render(){
+  datePicker.value=currentDateStr;document.getElementById("subtitle").textContent=formatItalianDate(currentDateStr);
+  btnToggleFree.textContent=showFreeSlots?"🙈 Nascondi libere":"👁️ Mostra libere";
+  btnToggleFree.classList.toggle("btn-active",showFreeSlots);
+  const dayBookings=bookings.filter(b=>b.date===currentDateStr).sort((a,b)=>Number(a.hour)-Number(b.hour));
+  slotsContainer.innerHTML="";
+  let bookedHoursCount=0,freeHalfHours=0,totalAmount=0,visibleCards=0;
+  for(let h=START_HOUR;h<END_HOUR;h+=STEP){
+    const m=dayBookings.find(b=>Math.abs(Number(b.hour)-h)<.01);
+    if(m){
+      const dur=Number(m.duration||1),endH=Math.min(Number(m.hour)+dur,END_HOUR);
+      bookedHoursCount+=dur;totalAmount+=Number(m.price||0);
+      const statusBadge=m.status==="paid"?`<span class="badge badge-paid">Pagato</span>`:`<span class="badge badge-unpaid">Da pagare</span>`;
+      const card=document.createElement("div");
+      card.className="slot-card booked";
+      card.innerHTML=`<div class="slot-time">${formatHour(Number(m.hour))} – ${formatHour(endH)}</div><div class="slot-info"><div class="slot-title">${escapeHtml(m.name)}</div><div class="slot-meta">${statusBadge}${m.price?`<span>💶 € ${Number(m.price)}</span>`:""}<span>⏱️ ${formatDuration(dur)}</span>${m.notes?`<span>📝 ${escapeHtml(m.notes)}</span>`:""}</div></div><div class="slot-actions"><button type="button" onclick="togglePaid('${m.id}')">${m.status==="paid"?"Segna da pagare":"Segna pagato"}</button><button type="button" onclick="openEditModal('${m.id}')">✏️ Modifica</button></div>`;
+      slotsContainer.appendChild(card);visibleCards++;
+    }else{
+      const covered=dayBookings.some(b=>{const s=Number(b.hour),e=s+Number(b.duration||1);return h>s+.01&&h<e-.01});
+      if(covered)continue;
+      freeHalfHours++;
+      if(showFreeSlots){
+        const nextH=Math.min(h+STEP,END_HOUR),card=document.createElement("div");
+        card.className="slot-card free";
+        card.innerHTML=`<div class="slot-time">${formatHour(h)} – ${formatHour(nextH)}</div><div class="slot-info"><div class="slot-title" style="color:var(--m);">Fascia libera</div></div><div class="slot-actions"><button class="btn-primary" type="button" onclick="openNewModal(${h})">+ Prenota</button></div>`;
+        slotsContainer.appendChild(card);visibleCards++;
+      }
+    }
+  }
+  if(visibleCards===0){
+    const empty=document.createElement("div");
+    empty.className="empty-box";
+    empty.innerHTML=`<div>Nessuna prenotazione per questa giornata.</div><button class="btn-primary" type="button" onclick="openNewModal(18)">+ Nuova prenotazione</button>`;
+    slotsContainer.appendChild(empty);
+  }
+  document.getElementById("statBooked").textContent=`${bookedHoursCount} h`;
+  document.getElementById("statFree").textContent=`${(freeHalfHours*STEP).toString().replace(".",",")} h`;
+  document.getElementById("statAmount").textContent=`€ ${totalAmount}`;
+}
+function escapeHtml(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function openNewModal(h=18){
+  document.getElementById("modalTitle").textContent="Nuova prenotazione";document.getElementById("editingId").value="";
+  document.getElementById("bookingDate").value=currentDateStr;document.getElementById("bookingHour").value=String(h);
+  document.getElementById("bookingDuration").value="1";document.getElementById("bookingPrice").value="";
+  document.getElementById("bookingName").value="";document.getElementById("bookingStatus").value="unpaid";
+  document.getElementById("bookingNotes").value="";document.getElementById("btnDelete").style.display="none";
+  voiceStatus.textContent="Pronto per la dettatura vocale in italiano.";modalBackdrop.classList.add("open");
+  setTimeout(()=>document.getElementById("bookingName").focus(),50);
+}
+window.openEditModal=id=>{
+  const b=bookings.find(i=>i.id===id);if(!b)return;
+  document.getElementById("modalTitle").textContent="Modifica prenotazione";document.getElementById("editingId").value=b.id;
+  document.getElementById("bookingDate").value=b.date;document.getElementById("bookingHour").value=String(b.hour);
+  document.getElementById("bookingDuration").value=String(b.duration||1);document.getElementById("bookingPrice").value=b.price??"";
+  document.getElementById("bookingName").value=b.name;document.getElementById("bookingStatus").value=b.status||"unpaid";
+  document.getElementById("bookingNotes").value=b.notes||"";document.getElementById("btnDelete").style.display="inline-flex";
+  voiceStatus.textContent="Puoi dettare modifiche oppure compilare i campi.";modalBackdrop.classList.add("open");
+};
+window.togglePaid=id=>{const b=bookings.find(i=>i.id===id);if(!b)return;b.status=b.status==="paid"?"unpaid":"paid";saveBookings();render()};
+function closeModal(){stopVoice();modalBackdrop.classList.remove("open")}
+bookingForm.addEventListener("submit",e=>{
+  e.preventDefault();
+  const id=document.getElementById("editingId").value||`bk_${Date.now()}`;
+  const rec={id,date:document.getElementById("bookingDate").value,hour:Number(document.getElementById("bookingHour").value),duration:Number(document.getElementById("bookingDuration").value),price:document.getElementById("bookingPrice").value?Number(document.getElementById("bookingPrice").value):0,name:document.getElementById("bookingName").value.trim(),status:document.getElementById("bookingStatus").value,notes:document.getElementById("bookingNotes").value.trim()};
+  const idx=bookings.findIndex(i=>i.id===id);
+  if(idx>=0)bookings[idx]=rec;else bookings.push(rec);
+  saveBookings();currentDateStr=rec.date;closeModal();render();
+});
+document.getElementById("btnDelete").addEventListener("click",()=>{const id=document.getElementById("editingId").value;if(!id)return;bookings=bookings.filter(i=>i.id!==id);saveBookings();closeModal();render()});
+document.getElementById("btnNewBooking").addEventListener("click",()=>openNewModal(18));
+btnToggleFree.addEventListener("click",()=>{showFreeSlots=!showFreeSlots;render()});
+document.getElementById("btnCancel").addEventListener("click",closeModal);
+modalBackdrop.addEventListener("click",e=>{if(e.target===modalBackdrop)closeModal()});
+datePicker.addEventListener("change",e=>{if(e.target.value){currentDateStr=e.target.value;render()}});
+document.getElementById("todayBtn").addEventListener("click",()=>{currentDateStr=toLocalDateString(new Date());render()});
+document.getElementById("prevDay").addEventListener("click",()=>{const[y,m,d]=currentDateStr.split("-").map(Number);currentDateStr=toLocalDateString(new Date(y,m-1,d-1));render()});
+document.getElementById("nextDay").addEventListener("click",()=>{const[y,m,d]=currentDateStr.split("-").map(Number);currentDateStr=toLocalDateString(new Date(y,m-1,d+1));render()});
+document.getElementById("btnExport").addEventListener("click",()=>{const blob=new Blob([JSON.stringify(bookings,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`prenotazioni-campetto-${currentDateStr}.json`;a.click();URL.revokeObjectURL(url)});
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+function startVoice(mode){
+  if(!SpeechRecognition){if(mode==="quick")openNewModal(18);voiceStatus.textContent="Dettatura non supportata da questo browser: usa il microfono della tastiera.";return}
+  if(mode==="quick"&&!modalBackdrop.classList.contains("open"))openNewModal(18);
+  stopVoice();recognition=new SpeechRecognition();recognition.lang="it-IT";recognition.interimResults=false;recognition.maxAlternatives=1;
+  setVoiceButtonsState(true);voiceStatus.textContent="Sto ascoltando... parla chiaramente.";
+  recognition.onresult=ev=>{const t=ev.results[0][0].transcript;voiceStatus.textContent=`Sentito: "${t}"`;applyVoiceTranscript(t)};
+  recognition.onerror=()=>{voiceStatus.textContent="Non sono riuscito a capire. Riprova o scrivi a mano.";setVoiceButtonsState(false)};
+  recognition.onend=()=>setVoiceButtonsState(false);
+  recognition.start();
+}
+function stopVoice(){if(recognition){try{recognition.stop()}catch{}recognition=null}setVoiceButtonsState(false)}
+function setVoiceButtonsState(a){document.getElementById("btnQuickVoice").classList.toggle("listening",a);document.getElementById("btnModalVoice").classList.toggle("listening",a)}
+function applyVoiceTranscript(text){
+  const lower=text.toLowerCase();
+  if(lower.includes("dopodomani")){const[y,m,d]=currentDateStr.split("-").map(Number);document.getElementById("bookingDate").value=toLocalDateString(new Date(y,m-1,d+2))}
+  else if(lower.includes("domani")){const[y,m,d]=currentDateStr.split("-").map(Number);document.getElementById("bookingDate").value=toLocalDateString(new Date(y,m-1,d+1))}
+  const hourMatch=lower.match(/(?:alle|ore)\s*(\d{1,2})(?::(\d{2})|\s+e\s+mezza|\s+e\s+trenta)?/);
+  if(hourMatch){
+    let h=Number(hourMatch[1]);
+    if(hourMatch[2]==="30"||/alle\s*\d{1,2}\s+e\s+(?:mezza|trenta)/.test(lower))h+=.5;
+    if(h>=START_HOUR&&h<END_HOUR)document.getElementById("bookingHour").value=String(h);
+  }
+  const durSelect=document.getElementById("bookingDuration");
+  if(/mezz['’]?ora|30\s*minuti/.test(lower))durSelect.value="0.5";
+  else{
+    const durMatch=lower.match(/(\d+(?:[.,]5)?)\s*(?:ore|ora)(?:\s+e\s+(?:mezza|trenta))?/);
+    if(durMatch){
+      let dVal=Number(durMatch[1].replace(",","."));
+      if(/e\s+(?:mezza|trenta)/.test(durMatch[0]))dVal+=.5;
+      const opt=Array.from(durSelect.options).find(o=>Number(o.value)===dVal);
+      if(opt)durSelect.value=opt.value;
+    }
+  }
+  const priceMatch=lower.match(/(\d+)\s*(?:euro|€)/);
+  if(priceMatch)document.getElementById("bookingPrice").value=priceMatch[1];
+  if(lower.includes("pagato")&&!lower.includes("da pagare"))document.getElementById("bookingStatus").value="paid";
+  else if(lower.includes("da pagare"))document.getElementById("bookingStatus").value="unpaid";
+  const nameMatch=text.match(/(?:a nome|nome|squadra)\s+([a-zàèéìòù0-9\s]+?)(?=\s+(?:\d+\s*(?:euro|€)|pagato|da pagare|alle|ore|$))/i);
+  if(nameMatch)document.getElementById("bookingName").value=nameMatch[1].trim();
+  else if(!document.getElementById("bookingName").value.trim()){const c=text.replace(/(?:oggi|domani|dopodomani|alle\s*\d{1,2}(?::\d{2}|\s+e\s+(?:mezza|trenta))?|\d+(?:[.,]5)?\s*(?:ore|ora)(?:\s+e\s+(?:mezza|trenta))?|mezz['’]?ora|30\s*minuti|\d+\s*(?:euro|€)|pagato|da pagare)/gi,"").trim();if(c)document.getElementById("bookingName").value=c}
+}
+document.getElementById("btnQuickVoice").addEventListener("click",()=>startVoice("quick"));
+document.getElementById("btnModalVoice").addEventListener("click",()=>startVoice("modal"));
+populateHourSelect();render();
+</script></body></html>
